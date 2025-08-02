@@ -1,46 +1,70 @@
 # 🚀 CRM API Server
 
-## Описание
-CRM API сервер для платформы обучения. Обрабатывает пользователей, тикеты и статистику.
+CRM API сервер для платформы репетиторства с поддержкой паролей и CORS.
 
-## Установка
+## 📋 Быстрое развертывание
+
+### 1. Создайте репозиторий на GitHub
+- Откройте https://github.com/new
+- Название: `crm-api-server`
+- Публичный репозиторий
+- НЕ добавляйте README, .gitignore, лицензию
+
+### 2. Подключите локальный репозиторий
 ```bash
-npm install
+git remote add origin https://github.com/YOUR_USERNAME/crm-api-server.git
+git branch -M main
+git push -u origin main
 ```
 
-## Запуск
+### 3. Разверните на Render
+- Откройте https://render.com/dashboard
+- New + → Web Service
+- Подключите репозиторий `crm-api-server`
+- Настройте:
+  - Name: `crm-api-server`
+  - Environment: `Node`
+  - Build Command: `npm install`
+  - Start Command: `npm start`
+  - Health Check Path: `/api/health`
+
+### 4. Обновите основное приложение
+В `render.yaml` основного проекта измените:
+```yaml
+- key: CRM_API_URL
+  value: https://YOUR_RENDER_URL.onrender.com/api
+```
+
+## 🧪 Тестирование
+
 ```bash
-npm start
+# Проверка здоровья
+curl https://YOUR_RENDER_URL.onrender.com/api/health
+
+# Создание пользователя с паролем
+curl -X POST https://YOUR_RENDER_URL.onrender.com/api/users \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer crm_539493_2024_auth_token_secure_key" \
+  -d '{
+    "name": "Тестовый Пользователь",
+    "email": "test@example.com",
+    "password": "test123",
+    "type": "student",
+    "phone": "+7(999)123-45-67",
+    "subjects": ["Математика"]
+  }'
 ```
 
-## Endpoints
+## ✅ Готово!
 
-### Пользователи
-- `POST /api/users` - создание пользователя
-- `GET /api/users` - список пользователей
-- `GET /api/users/stats` - статистика пользователей
+После развертывания:
+- CRM API доступен по адресу: `https://YOUR_RENDER_URL.onrender.com/api`
+- Основное приложение отправляет данные в CRM
+- Пользователи регистрируются с паролями
+- Все данные отображаются в CRM системе
 
-### Тикеты
-- `POST /api/tickets` - создание тикета
-- `GET /api/tickets` - список тикетов
-- `GET /api/tickets/stats` - статистика тикетов
+## 📚 Документация
 
-### Система
-- `GET /api/health` - проверка работоспособности
-
-## Аутентификация
-Все запросы требуют API ключ в заголовке:
-```
-Authorization: Bearer crm_539493_2024_auth_token_secure_key
-```
-
-## Развертывание на Render
-1. Подключите репозиторий к Render
-2. Настройте как Web Service
-3. Build Command: `npm install`
-4. Start Command: `npm start`
-5. Health Check Path: `/api/health`
-
-## Environment Variables
-- `NODE_ENV`: `production`
-- `PORT`: `10000` (автоматически настраивается Render) 
+- `FINAL_DEPLOYMENT_GUIDE.md` - Подробная инструкция
+- `GITHUB_SETUP.md` - Настройка GitHub
+- `deploy.sh` - Скрипт автоматического развертывания 
