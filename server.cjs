@@ -61,6 +61,7 @@ app.post('/api/users', checkApiKey, (req, res) => {
       type: userData.type,
       status: 'active',
       phone: userData.phone,
+      password: userData.password, // Добавляем поддержку паролей
       joinDate: userData.joinDate,
       lastActive: new Date().toISOString(),
       subjects: userData.subjects || ['Общие предметы'],
@@ -98,26 +99,43 @@ app.post('/api/users', checkApiKey, (req, res) => {
 // Получение списка пользователей
 app.get('/api/users', checkApiKey, (req, res) => {
   try {
-    const { limit = 10, page = 1, type, status } = req.query;
+    const { search, type, status, limit = 10, page = 1 } = req.query;
     
     let filteredUsers = [...users];
     
-    if (type) {
+    // Фильтрация по поиску
+    if (search) {
+      filteredUsers = filteredUsers.filter(user => 
+        user.name.toLowerCase().includes(search.toLowerCase()) ||
+        user.email.toLowerCase().includes(search.toLowerCase())
+      );
+    }
+    
+    // Фильтрация по типу
+    if (type && type !== 'all') {
       filteredUsers = filteredUsers.filter(user => user.type === type);
     }
     
-    if (status) {
+    // Фильтрация по статусу
+    if (status && status !== 'all') {
       filteredUsers = filteredUsers.filter(user => user.status === status);
     }
     
+    // Пагинация
     const startIndex = (page - 1) * limit;
     const endIndex = startIndex + parseInt(limit);
     const paginatedUsers = filteredUsers.slice(startIndex, endIndex);
     
+    // Удаляем пароли из ответа для безопасности
+    const safeUsers = paginatedUsers.map(user => {
+      const { password, ...safeUser } = user;
+      return safeUser;
+    });
+    
     res.json({
       success: true,
-      data: {
-        data: paginatedUsers,
+      data: safeUsers,
+      pagination: {
         total: filteredUsers.length,
         page: parseInt(page),
         limit: parseInt(limit),
@@ -133,37 +151,15 @@ app.get('/api/users', checkApiKey, (req, res) => {
   }
 });
 
-// Получение списка тикетов
-app.get('/api/tickets', checkApiKey, (req, res) => {
+// Получение статистики пользователей
+app.get('/api/users/stats', checkApiKey, (req, res) => {
   try {
-    const { limit = 10, page = 1, status, priority } = req.query;
-    
-    let filteredTickets = [...tickets];
-    
-    if (status) {
-      filteredTickets = filteredTickets.filter(ticket => ticket.status === status);
-    }
-    
-    if (priority) {
-      filteredTickets = filteredTickets.filter(ticket => ticket.priority === priority);
-    }
-    
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + parseInt(limit);
-    const paginatedTickets = filteredTickets.slice(startIndex, endIndex);
-    
     res.json({
       success: true,
-      data: {
-        data: paginatedTickets,
-        total: filteredTickets.length,
-        page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(filteredTickets.length / limit)
-      }
+      data: userStats
     });
   } catch (error) {
-    console.error('❌ Error getting tickets:', error);
+    console.error('❌ Error getting user stats:', error);
     res.status(500).json({
       success: false,
       message: 'Internal server error'
@@ -179,8 +175,8 @@ app.post('/api/tickets', checkApiKey, (req, res) => {
       id: `ticket_${Date.now()}`,
       title: ticketData.title,
       description: ticketData.description,
-      status: 'open',
-      priority: ticketData.priority,
+      status: ticketData.status || 'open',
+      priority: ticketData.priority || 'medium',
       category: ticketData.category,
       createdBy: ticketData.createdBy,
       createdAt: new Date().toISOString(),
@@ -213,15 +209,40 @@ app.post('/api/tickets', checkApiKey, (req, res) => {
   }
 });
 
-// Статистика пользователей
-app.get('/api/users/stats', checkApiKey, (req, res) => {
+// Получение списка тикетов
+app.get('/api/tickets', checkApiKey, (req, res) => {
   try {
+    const { status, priority, limit = 10, page = 1 } = req.query;
+    
+    let filteredTickets = [...tickets];
+    
+    // Фильтрация по статусу
+    if (status && status !== 'all') {
+      filteredTickets = filteredTickets.filter(ticket => ticket.status === status);
+    }
+    
+    // Фильтрация по приоритету
+    if (priority && priority !== 'all') {
+      filteredTickets = filteredTickets.filter(ticket => ticket.priority === priority);
+    }
+    
+    // Пагинация
+    const startIndex = (page - 1) * limit;
+    const endIndex = startIndex + parseInt(limit);
+    const paginatedTickets = filteredTickets.slice(startIndex, endIndex);
+    
     res.json({
       success: true,
-      data: userStats
+      data: paginatedTickets,
+      pagination: {
+        total: filteredTickets.length,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalPages: Math.ceil(filteredTickets.length / limit)
+      }
     });
   } catch (error) {
-    console.error('❌ Error getting user stats:', error);
+    console.error('❌ Error getting tickets:', error);
     res.status(500).json({
       success: false,
       message: 'Internal server error'
@@ -229,7 +250,7 @@ app.get('/api/users/stats', checkApiKey, (req, res) => {
   }
 });
 
-// Статистика тикетов
+// Получение статистики тикетов
 app.get('/api/tickets/stats', checkApiKey, (req, res) => {
   try {
     res.json({
@@ -245,20 +266,22 @@ app.get('/api/tickets/stats', checkApiKey, (req, res) => {
   }
 });
 
-// Health check
+// Проверка здоровья API
 app.get('/api/health', (req, res) => {
   res.json({
     success: true,
-    message: 'CRM Production Server is running',
+    message: 'CRM API is running',
     timestamp: new Date().toISOString(),
-    users: users.length,
-    tickets: tickets.length
+    stats: {
+      users: users.length,
+      tickets: tickets.length
+    }
   });
 });
 
 // Запуск сервера
 app.listen(PORT, () => {
-  console.log(`🚀 CRM Production Server running on port ${PORT}`);
+  console.log(`🚀 CRM API Server running on port ${PORT}`);
   console.log(`📡 Server accessible at:`);
   console.log(`  - Local: http://localhost:${PORT}`);
   console.log(`  - API Base: http://localhost:${PORT}/api`);
